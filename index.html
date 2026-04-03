@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Gmail AI — Smart Inbox</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --primary:#1a73e8; --primary-hover:#1557b0;
+  --bg:#f6f8fc; --sidebar-bg:#f6f8fc; --card-bg:#fff;
+  --border:#e0e0e0; --text:#202124; --text-secondary:#5f6368;
+  --unread-bg:#fff; --read-bg:#f2f6fc;
+  --spam-bg:#fce8e6; --spam-text:#c5221f;
+  --starred:#f4b400; --hover:#e8eaed;
+  --accent-green:#1e8e3e;
+  --shadow:0 1px 3px rgba(0,0,0,.1); --shadow-lg:0 4px 16px rgba(0,0,0,.15);
+  --radius:8px; --sidebar-w:260px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Google Sans','Roboto',sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;}
+
+/* ── LOGIN ─────────────────────────────────────────────────────── */
+#login-screen{position:fixed;inset:0;background:linear-gradient(135deg,#e8f0fe,#f3e8fd 50%,#e8f5e9);display:flex;align-items:center;justify-content:center;z-index:9999;}
+.login-card{background:#fff;border-radius:20px;padding:44px 40px;width:420px;box-shadow:0 8px 40px rgba(0,0,0,.15);animation:slideUp .4s ease;}
+@keyframes slideUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.login-logo{text-align:center;margin-bottom:28px;}
+.login-logo span{font-size:44px;}
+.login-logo h1{font-size:22px;font-weight:700;margin-top:8px;}
+.login-logo p{font-size:13px;color:var(--text-secondary);margin-top:4px;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:13px;font-weight:500;color:var(--text-secondary);margin-bottom:5px;}
+.form-group input,.form-group select{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;outline:none;transition:border-color .2s;font-family:inherit;}
+.form-group input:focus,.form-group select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(26,115,232,.12);}
+.login-hint{font-size:12px;color:var(--text-secondary);background:#f8f9fa;border-radius:6px;padding:10px 12px;margin-bottom:18px;line-height:1.6;}
+.login-hint a{color:var(--primary);}
+.btn-login{width:100%;padding:13px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:500;cursor:pointer;transition:background .2s;font-family:inherit;}
+.btn-login:hover{background:var(--primary-hover);}
+.btn-login:disabled{background:#a8c7fa;cursor:not-allowed;}
+.login-error{color:#c5221f;font-size:13px;background:#fce8e6;padding:10px 12px;border-radius:6px;margin-top:10px;display:none;}
+
+/* ── TOPBAR ─────────────────────────────────────────────────────── */
+#topbar{position:fixed;top:0;left:0;right:0;height:64px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:14px;z-index:100;box-shadow:0 1px 4px rgba(0,0,0,.05);}
+.logo{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;min-width:190px;user-select:none;}
+.search-bar{flex:1;max-width:640px;background:#eaf1fb;border-radius:24px;display:flex;align-items:center;padding:0 16px;gap:10px;height:44px;transition:background .2s,box-shadow .2s;}
+.search-bar:focus-within{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+.search-bar input{border:none;background:transparent;flex:1;font-size:15px;outline:none;font-family:inherit;}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.sync-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:20px;background:var(--primary);color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:500;transition:background .2s;font-family:inherit;}
+.sync-btn:hover{background:var(--primary-hover);}
+.sync-status{font-size:12px;color:var(--text-secondary);white-space:nowrap;}
+
+/* Auto-reply toggle in topbar */
+.auto-reply-toggle{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-secondary);cursor:pointer;padding:6px 12px;border-radius:20px;background:#f1f3f4;border:none;font-family:inherit;}
+.auto-reply-toggle:hover{background:var(--hover);}
+.auto-reply-toggle .toggle-dot{width:28px;height:16px;border-radius:8px;background:#ccc;position:relative;transition:background .2s;}
+.auto-reply-toggle .toggle-dot::after{content:'';position:absolute;width:12px;height:12px;background:#fff;border-radius:50%;top:2px;left:2px;transition:left .2s;}
+.auto-reply-toggle.on .toggle-dot{background:var(--accent-green);}
+.auto-reply-toggle.on .toggle-dot::after{left:14px;}
+
+.user-chip{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:20px;background:#f1f3f4;cursor:pointer;font-size:13px;border:none;font-family:inherit;}
+.user-avatar{width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;}
+
+/* ── LAYOUT ─────────────────────────────────────────────────────── */
+#app{display:flex;margin-top:64px;height:calc(100vh - 64px);}
+#sidebar{width:var(--sidebar-w);background:var(--sidebar-bg);flex-shrink:0;overflow-y:auto;padding:8px 0;}
+.compose-btn{margin:8px 16px 14px;display:flex;align-items:center;gap:10px;padding:13px 18px;background:#c2e7ff;border-radius:16px;font-size:14px;font-weight:500;cursor:pointer;border:none;width:calc(100% - 32px);font-family:inherit;transition:background .2s,box-shadow .2s;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+.compose-btn:hover{background:#a8d5f5;box-shadow:0 2px 8px rgba(0,0,0,.12);}
+.nav-item{display:flex;align-items:center;gap:12px;padding:10px 18px;border-radius:0 24px 24px 0;margin-right:16px;cursor:pointer;font-size:14px;color:var(--text);transition:background .15s;user-select:none;position:relative;}
+.nav-item:hover{background:var(--hover);}
+.nav-item.active{background:#d3e3fd;font-weight:600;color:var(--primary);}
+.nav-icon{font-size:17px;width:22px;text-align:center;}
+.nav-badge{margin-left:auto;background:var(--primary);color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:600;min-width:20px;text-align:center;}
+.nav-badge.spam{background:#c5221f;}
+.sidebar-divider{border:none;border-top:1px solid var(--border);margin:8px 16px;}
+.sidebar-section-label{font-size:11px;font-weight:600;color:var(--text-secondary);padding:8px 18px 4px;text-transform:uppercase;letter-spacing:.5px;}
+
+/* Settings panel in sidebar */
+.settings-panel{margin:8px 12px;padding:12px 14px;background:#fff;border-radius:12px;border:1px solid var(--border);}
+.settings-panel .s-title{font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px;}
+.settings-panel .s-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.settings-panel .s-row label{font-size:13px;color:var(--text);}
+.settings-panel input[type=text],.settings-panel input[type=password]{width:100%;padding:7px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;outline:none;margin-bottom:6px;}
+.settings-panel input:focus{border-color:var(--primary);}
+.settings-panel select{width:100%;padding:6px 8px;border:1.5px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;outline:none;margin-bottom:6px;}
+.settings-panel .s-btn{width:100%;padding:8px;background:var(--primary);color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer;font-family:inherit;}
+.settings-panel .s-btn:hover{background:var(--primary-hover);}
+.key-status{font-size:11px;padding:3px 8px;border-radius:10px;font-weight:500;}
+.key-status.ok{background:#e6f4ea;color:#1e8e3e;}
+.key-status.missing{background:#fce8e6;color:#c5221f;}
+
+/* ── MAIN ────────────────────────────────────────────────────────── */
+#main{flex:1;overflow-y:auto;padding:0;}
+.list-header{display:flex;align-items:center;padding:12px 18px;gap:12px;background:var(--bg);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;}
+.list-header h2{font-size:16px;font-weight:500;}
+.list-header-count{font-size:13px;color:var(--text-secondary);}
+.list-actions{margin-left:auto;display:flex;gap:8px;}
+.btn-small{padding:6px 14px;border-radius:16px;font-size:12px;font-weight:500;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;transition:background .15s;}
+.btn-small:hover{background:var(--hover);}
+.btn-small.danger{border-color:#c5221f;color:#c5221f;}
+.btn-small.danger:hover{background:#fce8e6;}
+
+/* ── EMAIL LIST ──────────────────────────────────────────────────── */
+.email-item{display:flex;align-items:center;padding:0 14px;height:56px;border-bottom:1px solid #f0f0f0;cursor:pointer;transition:background .1s;background:var(--unread-bg);position:relative;}
+.email-item.read{background:var(--read-bg);}
+.email-item:hover{background:#f5f5f5;box-shadow:inset 0 0 0 1px #e0e0e0;}
+.email-item.spam-item{border-left:3px solid #c5221f;}
+.email-item.blocked-item{border-left:3px solid #ff6d00;}
+.email-item.urgent-item{border-left:3px solid #f29900;background:#fffbf0;}
+.email-item.urgent-item.read{background:#fffdf0;}
+
+.email-star{font-size:17px;margin-right:8px;flex-shrink:0;color:#ccc;transition:color .15s;width:22px;text-align:center;}
+.email-star.starred{color:var(--starred);}
+.email-star:hover{color:var(--starred);}
+.email-sender{width:180px;flex-shrink:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.email-item.read .email-sender{font-weight:400;}
+.email-body-preview{flex:1;font-size:14px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 12px;}
+.email-subject{color:var(--text);font-weight:500;}
+.email-item.read .email-subject{font-weight:400;}
+.email-meta{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.email-date{font-size:12px;color:var(--text-secondary);white-space:nowrap;min-width:72px;text-align:right;}
+
+.ai-badge{font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;white-space:nowrap;}
+.ai-badge.spam-badge{background:#fce8e6;color:#c5221f;}
+.ai-badge.safe-badge{background:#e6f4ea;color:#1e8e3e;}
+.priority-badge{font-size:10px;font-weight:700;padding:2px 6px;border-radius:10px;background:#fff3e0;color:#e65100;white-space:nowrap;}
+.sentiment-icon{font-size:14px;flex-shrink:0;}
+
+.email-hover-actions{display:none;position:absolute;right:12px;align-items:center;gap:2px;background:#f5f5f5;}
+.email-item:hover .email-hover-actions{display:flex;}
+.email-item:hover .email-date{display:none;}
+.hover-btn{width:30px;height:30px;border-radius:50%;border:none;background:transparent;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:background .15s;color:var(--text-secondary);}
+.hover-btn:hover{background:var(--hover);}
+
+.empty-state{text-align:center;padding:80px 20px;color:var(--text-secondary);}
+.empty-state .empty-icon{font-size:60px;margin-bottom:14px;}
+.empty-state h3{font-size:18px;font-weight:500;margin-bottom:6px;}
+
+/* ── EMAIL DETAIL PANEL ──────────────────────────────────────────── */
+#detail-panel{position:fixed;top:64px;right:0;bottom:0;width:56%;background:#fff;border-left:1px solid var(--border);box-shadow:-4px 0 16px rgba(0,0,0,.1);display:none;flex-direction:column;z-index:50;animation:slideInRight .25s ease;}
+@keyframes slideInRight{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
+#detail-panel.open{display:flex;}
+
+.detail-topbar{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+.detail-close{width:34px;height:34px;border-radius:50%;border:none;background:transparent;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);transition:background .15s;}
+.detail-close:hover{background:var(--hover);}
+.detail-subject{font-size:20px;font-weight:500;flex:1;line-height:1.3;}
+
+.detail-body{overflow-y:auto;flex:1;}
+.detail-header{padding:14px 20px;border-bottom:1px solid #f0f0f0;}
+.detail-from{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.sender-avatar{width:38px;height:38px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;flex-shrink:0;}
+.sender-info .sender-name{font-size:14px;font-weight:600;}
+.sender-info .sender-email{font-size:12px;color:var(--text-secondary);}
+.detail-date{font-size:12px;color:var(--text-secondary);}
+
+/* Info boxes */
+.info-box{margin:10px 20px;padding:11px 14px;border-radius:8px;font-size:13px;}
+.info-box.spam{background:#fce8e6;border:1px solid #f5c6c5;color:#c5221f;}
+.info-box.safe{background:#e6f4ea;border:1px solid #c3e6cb;color:#1e8e3e;}
+.info-box.urgent{background:#fff3e0;border:1px solid #ffcc80;color:#e65100;}
+.info-box.angry{background:#fce4ec;border:1px solid #f8bbd0;color:#880e4f;}
+.info-box.positive{background:#e8f5e9;border:1px solid #a5d6a7;color:#1b5e20;}
+.info-box.attachment-warn{background:#e8eaf6;border:1px solid #c5cae9;color:#283593;}
+.info-box .box-title{font-weight:600;margin-bottom:3px;display:flex;align-items:center;gap:6px;}
+.info-box .box-score{font-size:11px;opacity:.8;margin-top:3px;}
+
+/* Summary box */
+.summary-bar{margin:8px 20px;display:flex;gap:8px;}
+.summary-bar button{padding:6px 12px;border-radius:16px;border:1px solid var(--border);background:#fff;font-size:12px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px;transition:background .15s;}
+.summary-bar button:hover{background:var(--hover);}
+.summary-box{margin:0 20px 10px;padding:12px 14px;background:#f8f9fa;border-radius:8px;font-size:13px;line-height:1.6;color:var(--text);border:1px solid var(--border);}
+.summary-box .sum-title{font-weight:600;margin-bottom:6px;font-size:12px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.4px;}
+
+.detail-content{padding:18px 20px;font-size:14px;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word;}
+
+.detail-actions{padding:10px 20px;border-top:1px solid var(--border);display:flex;gap:7px;flex-wrap:wrap;}
+.action-btn{display:flex;align-items:center;gap:5px;padding:7px 14px;border-radius:20px;font-size:13px;font-weight:500;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;transition:background .15s;}
+.action-btn:hover{background:var(--hover);}
+.action-btn.danger{border-color:#c5221f;color:#c5221f;}
+.action-btn.danger:hover{background:#fce8e6;}
+.action-btn.primary{background:var(--primary);color:#fff;border-color:var(--primary);}
+.action-btn.primary:hover{background:var(--primary-hover);}
+.action-btn.reply-btn{background:#1a73e8;color:#fff;border-color:#1a73e8;}
+.action-btn.reply-btn:hover{background:#1557b0;}
+
+/* ── REPLY MODAL ─────────────────────────────────────────────────── */
+#reply-modal{position:fixed;inset:0;z-index:200;display:none;align-items:flex-end;justify-content:flex-end;}
+#reply-modal.open{display:flex;}
+.reply-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);}
+.reply-card{position:relative;width:580px;max-height:90vh;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.2);display:flex;flex-direction:column;animation:slideUpModal .3s ease;overflow:hidden;}
+@keyframes slideUpModal{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+.reply-header{padding:16px 20px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+.reply-header h3{font-size:16px;font-weight:600;flex:1;}
+.reply-close{width:32px;height:32px;border-radius:50%;border:none;background:transparent;cursor:pointer;font-size:18px;color:var(--text-secondary);}
+.reply-close:hover{background:var(--hover);}
+
+/* Style tabs */
+.style-tabs{display:flex;gap:6px;padding:10px 20px 8px;border-bottom:1px solid #f0f0f0;overflow-x:auto;}
+.style-tab{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;border:1.5px solid var(--border);background:#fff;transition:all .15s;white-space:nowrap;font-family:inherit;}
+.style-tab:hover{background:var(--hover);}
+.style-tab.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+
+/* Reply suggestions */
+.suggestions-row{padding:8px 20px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #f0f0f0;min-height:42px;}
+.suggestion-chip{padding:5px 12px;border-radius:16px;font-size:12px;cursor:pointer;border:1.5px solid var(--primary);color:var(--primary);background:#fff;transition:all .15s;font-family:inherit;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;}
+.suggestion-chip:hover{background:#e8f0fe;}
+.suggestions-label{font-size:11px;color:var(--text-secondary);font-weight:500;align-self:center;white-space:nowrap;}
+.suggestions-loading{font-size:12px;color:var(--text-secondary);align-self:center;}
+
+/* Speech input */
+.speech-row{padding:8px 20px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #f0f0f0;}
+.speech-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:20px;border:1.5px solid var(--border);background:#fff;cursor:pointer;font-size:12px;font-family:inherit;transition:all .15s;}
+.speech-btn:hover{background:var(--hover);}
+.speech-btn.listening{border-color:#c5221f;color:#c5221f;animation:pulseBorder 1s infinite;}
+@keyframes pulseBorder{0%,100%{box-shadow:0 0 0 0 rgba(197,34,31,.4)}50%{box-shadow:0 0 0 4px rgba(197,34,31,0)}}
+#speech-text{flex:1;padding:6px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;outline:none;}
+#speech-text:focus{border-color:var(--primary);}
+
+/* Generated reply area */
+.reply-body{padding:12px 20px;flex:1;display:flex;flex-direction:column;gap:10px;overflow-y:auto;}
+.generate-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 20px;background:linear-gradient(135deg,#1a73e8,#7b61ff);color:#fff;border:none;border-radius:20px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;transition:opacity .2s;}
+.generate-btn:hover{opacity:.9;}
+.generate-btn:disabled{opacity:.5;cursor:not-allowed;}
+#reply-textarea{width:100%;min-height:120px;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;line-height:1.6;font-family:inherit;resize:vertical;outline:none;}
+#reply-textarea:focus{border-color:var(--primary);}
+
+.reply-footer{padding:10px 20px 14px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;}
+.send-btn{display:flex;align-items:center;gap:6px;padding:9px 22px;background:#1a73e8;color:#fff;border:none;border-radius:20px;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;transition:background .2s;}
+.send-btn:hover{background:#1557b0;}
+.send-btn:disabled{background:#a8c7fa;cursor:not-allowed;}
+.auto-label{font-size:12px;color:var(--text-secondary);margin-left:auto;}
+
+/* ── BLOCKED SENDERS ─────────────────────────────────────────────── */
+.blocked-sender-card{display:flex;align-items:center;padding:12px 18px;border-bottom:1px solid #f0f0f0;gap:10px;}
+.blocked-avatar{width:34px;height:34px;border-radius:50%;background:#ff6d00;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0;}
+.blocked-info{flex:1;}
+.blocked-name{font-size:14px;font-weight:500;}
+.blocked-email,.blocked-date{font-size:12px;color:var(--text-secondary);}
+
+/* ── TOAST ───────────────────────────────────────────────────────── */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(100px);background:#323232;color:#fff;padding:12px 20px;border-radius:8px;font-size:14px;z-index:999;transition:transform .3s ease;box-shadow:var(--shadow-lg);}
+#toast.show{transform:translateX(-50%) translateY(0);}
+
+/* ── LOADING ─────────────────────────────────────────────────────── */
+.loading-bar{height:3px;background:var(--primary);animation:loadPulse 1.5s infinite;border-radius:2px;}
+@keyframes loadPulse{0%{width:0;opacity:1}50%{width:70%;opacity:1}100%{width:100%;opacity:0}}
+.spinner{width:18px;height:18px;border:2px solid #e0e0e0;border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ai-loading{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);padding:8px 0;}
+
+/* ── SCROLLBAR ───────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#c0c0c0;border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:#a0a0a0;}
+
+@media(max-width:768px){
+  #sidebar{width:200px;}:root{--sidebar-w:200px;}
+  #detail-panel{width:100%;}
+  .reply-card{width:100%;}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <span>📧</span>
+      <h1>Gmail AI Security</h1>
+      <p>Smart inbox · AI replies · Spam detection</p>
+    </div>
+    <div class="form-group"><label>Email Address</label><input type="email" id="login-email" placeholder="you@gmail.com"/></div>
+    <div class="form-group"><label>App Password</label><input type="password" id="login-password" placeholder="xxxx xxxx xxxx xxxx"/></div>
+    <div class="form-group">
+      <label>Mail Server</label>
+      <select id="login-host">
+        <option value="imap.gmail.com">Gmail (imap.gmail.com)</option>
+        <option value="imap.yahoo.com">Yahoo Mail</option>
+        <option value="imap-mail.outlook.com">Outlook / Hotmail</option>
+        <option value="imap.mail.me.com">Apple iCloud</option>
+      </select>
+    </div>
+    <div class="login-hint">ℹ️ Gmail: Enable <strong>2-Step Verification</strong> → Generate <strong>App Password</strong> at <a href="https://myaccount.google.com/apppasswords" target="_blank">myaccount.google.com/apppasswords</a></div>
+    <button class="btn-login" onclick="doLogin()">Sign In & Fetch Emails</button>
+    <div class="login-error" id="login-error"></div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar" style="display:none">
+  <div class="logo"><span>📧</span>Gmail AI</div>
+  <div class="search-bar">
+    <span>🔍</span>
+    <input type="text" id="search-input" placeholder="Search mail" oninput="debounceSearch()"/>
+  </div>
+  <div class="topbar-right">
+    <span class="sync-status" id="sync-status-text">Ready</span>
+    <button class="sync-btn" id="sync-btn" onclick="manualSync()">
+      <span id="sync-icon">🔄</span> Sync
+    </button>
+    <button class="auto-reply-toggle" id="auto-reply-btn" onclick="toggleAutoReply()" title="Auto-Reply">
+      <div class="toggle-dot" id="auto-toggle-dot"></div>
+      <span id="auto-reply-label">Auto-Reply OFF</span>
+    </button>
+    <button class="user-chip" onclick="logout()">
+      <div class="user-avatar" id="user-avatar">U</div>
+      <span id="user-email-display">User</span>
+    </button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+  <!-- SIDEBAR -->
+  <nav id="sidebar">
+    <button class="compose-btn">✏️ Compose</button>
+    <div class="nav-item active" onclick="navigate('inbox')" id="nav-inbox"><span class="nav-icon">📥</span>Inbox<span class="nav-badge" id="badge-inbox" style="display:none"></span></div>
+    <div class="nav-item" onclick="navigate('spam')" id="nav-spam"><span class="nav-icon">🚫</span>Spam<span class="nav-badge spam" id="badge-spam" style="display:none"></span></div>
+    <div class="nav-item" onclick="navigate('blocked')" id="nav-blocked"><span class="nav-icon">⛔</span>Blocked<span class="nav-badge" id="badge-blocked" style="display:none"></span></div>
+    <div class="nav-item" onclick="navigate('trash')" id="nav-trash"><span class="nav-icon">🗑️</span>Trash</div>
+    <hr class="sidebar-divider"/>
+    <div class="sidebar-section-label">AI Tools</div>
+    <div class="nav-item" onclick="navigate('blocked_senders')"><span class="nav-icon">👥</span>Blocked Senders</div>
+    <hr class="sidebar-divider"/>
+    <!-- AI Settings Panel -->
+    <div class="settings-panel">
+      <div class="s-title">⚙️ AI Settings</div>
+      <div style="margin-bottom:6px">
+        <span id="api-key-status" class="key-status missing">No API Key</span>
+      </div>
+      <input type="password" id="api-key-input" placeholder="gsk_... (Groq API — Free)" title="Groq API Key (Free — 14,400 req/day)"/>
+      <div class="s-row">
+        <label>Reply Style</label>
+      </div>
+      <select id="reply-style-select">
+        <option value="professional">Professional</option>
+        <option value="formal">Formal</option>
+        <option value="friendly">Friendly</option>
+        <option value="short">Short</option>
+      </select>
+      <button class="s-btn" onclick="saveAISettings()">💾 Save Settings</button>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main id="main">
+    <div id="loading-bar" style="display:none"><div class="loading-bar"></div></div>
+    <div id="list-view">
+      <div class="list-header">
+        <h2 id="folder-title">Inbox</h2>
+        <span class="list-header-count" id="email-count"></span>
+        <div class="list-actions" id="list-actions"></div>
+      </div>
+      <div id="emails-container"></div>
+    </div>
+    <div id="blocked-senders-view" style="display:none">
+      <div class="list-header"><h2>Blocked Senders</h2></div>
+      <div id="blocked-senders-container"></div>
+    </div>
+  </main>
+</div>
+
+<!-- EMAIL DETAIL PANEL -->
+<div id="detail-panel">
+  <div class="detail-topbar">
+    <button class="detail-close" onclick="closeDetail()">✕</button>
+    <div class="detail-subject" id="detail-subject"></div>
+  </div>
+  <div class="detail-body">
+    <div class="detail-header">
+      <div class="detail-from">
+        <div class="sender-avatar" id="detail-avatar"></div>
+        <div class="sender-info">
+          <div class="sender-name" id="detail-sender"></div>
+          <div class="sender-email" id="detail-sender-email"></div>
+        </div>
+        <div class="detail-date" id="detail-date" style="margin-left:auto"></div>
+      </div>
+    </div>
+    <!-- AI Info Boxes -->
+    <div id="ai-boxes-container"></div>
+    <!-- Summary Bar -->
+    <div class="summary-bar">
+      <button onclick="loadSummary()">📄 Summarize</button>
+      <button onclick="loadSuggestions()">💬 Quick Replies</button>
+    </div>
+    <div id="summary-container"></div>
+    <div id="suggestions-container" style="display:none;margin:4px 20px 8px;">
+      <div style="font-size:11px;color:var(--text-secondary);font-weight:600;margin-bottom:6px;">💬 QUICK REPLY SUGGESTIONS</div>
+      <div id="suggestions-chips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+    <div class="detail-content" id="detail-content"></div>
+  </div>
+  <div class="detail-actions" id="detail-actions"></div>
+</div>
+
+<!-- REPLY MODAL -->
+<div id="reply-modal">
+  <div class="reply-backdrop" onclick="closeReplyModal()"></div>
+  <div class="reply-card">
+    <div class="reply-header">
+      <span>↩️</span>
+      <h3 id="reply-modal-title">Reply</h3>
+      <button class="reply-close" onclick="closeReplyModal()">✕</button>
+    </div>
+
+    <!-- Style Tabs -->
+    <div class="style-tabs" id="style-tabs">
+      <span style="font-size:12px;color:var(--text-secondary);align-self:center;white-space:nowrap;margin-right:4px">Style:</span>
+      <button class="style-tab" data-style="professional" onclick="setStyle('professional')">💼 Professional</button>
+      <button class="style-tab" data-style="formal" onclick="setStyle('formal')">🎩 Formal</button>
+      <button class="style-tab" data-style="friendly" onclick="setStyle('friendly')">😊 Friendly</button>
+      <button class="style-tab" data-style="short" onclick="setStyle('short')">⚡ Short</button>
+    </div>
+
+    <!-- Speech Row -->
+    <div class="speech-row">
+      <button class="speech-btn" id="speech-btn" onclick="toggleSpeech()">🎤 Speak</button>
+      <input type="text" id="speech-text" placeholder="Speak or type key points for your reply..."/>
+      <button onclick="clearSpeechText()" style="border:none;background:none;cursor:pointer;font-size:16px;color:var(--text-secondary);">✕</button>
+    </div>
+
+    <!-- AI Suggestions row -->
+    <div class="suggestions-row" id="modal-suggestions-row">
+      <span class="suggestions-label">⚡ Quick:</span>
+      <span class="suggestions-loading" id="modal-suggestions-loading" style="display:none"><div class="spinner"></div></span>
+      <div id="modal-suggestion-chips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+
+    <!-- Reply body -->
+    <div class="reply-body">
+      <button class="generate-btn" id="gen-btn" onclick="generateReply()">
+        ✨ Generate AI Reply
+      </button>
+      <div class="ai-loading" id="gen-loading" style="display:none">
+        <div class="spinner"></div> Generating reply with Claude AI…
+      </div>
+      <textarea id="reply-textarea" placeholder="Your reply will appear here. You can edit it before sending."></textarea>
+    </div>
+
+    <div class="reply-footer">
+      <button class="send-btn" id="send-btn" onclick="sendReply()">📤 Send Reply</button>
+      <span class="auto-label" id="auto-mode-label"></span>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ── STATE ────────────────────────────────────────────────────────────────────
+let currentFolder  = 'inbox';
+let currentEmailId = null;
+let currentEmailData = null;
+let searchTimer    = null;
+let syncInterval   = null;
+let autoReplyOn    = false;
+let currentStyle   = 'professional';
+let speechRecog    = null;
+let isListening    = false;
+
+// ── LOGIN ─────────────────────────────────────────────────────────────────────
+async function doLogin() {
+  const emailVal = document.getElementById('login-email').value.trim();
+  const pass     = document.getElementById('login-password').value.trim();
+  const host     = document.getElementById('login-host').value;
+  const btn      = document.querySelector('.btn-login');
+  const errEl    = document.getElementById('login-error');
+
+  if (!emailVal || !pass) { showError(errEl,'Please enter email and password.'); return; }
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Connecting & fetching emails...';
+  errEl.style.display = 'none';
+
+  try {
+    const res  = await fetch('/api/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({email: emailVal, password: pass, host})
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('user-avatar').textContent = emailVal[0].toUpperCase();
+      document.getElementById('user-email-display').textContent = emailVal.split('@')[0];
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('topbar').style.display = 'flex';
+      document.getElementById('app').style.display = 'flex';
+      loadAISettings();
+      loadEmails();
+      startAutoSync();
+    } else {
+      showError(errEl, data.error || 'Login failed.');
+    }
+  } catch(e) {
+    showError(errEl, 'Connection failed. Is the server running?');
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Sign In & Fetch Emails';
+}
+
+function showError(el, msg) { el.textContent = '❌ ' + msg; el.style.display = 'block'; }
+
+// ── AI SETTINGS ───────────────────────────────────────────────────────────────
+async function loadAISettings() {
+  const res  = await fetch('/api/ai_settings');
+  const data = await res.json();
+  const inp  = document.getElementById('api-key-input');
+  const sel  = document.getElementById('reply-style-select');
+  const stat = document.getElementById('api-key-status');
+
+  if (data.groq_api_key) inp.value = data.groq_api_key;
+  if (data.default_reply_style) { sel.value = data.default_reply_style; currentStyle = data.default_reply_style; setStyle(currentStyle); }
+  
+  autoReplyOn = data.auto_reply_enabled === 'true';
+  updateAutoReplyUI();
+
+  stat.textContent = data.has_key ? '✅ API Key Set' : '⚠️ No API Key';
+  stat.className   = 'key-status ' + (data.has_key ? 'ok' : 'missing');
+}
+
+async function saveAISettings() {
+  const key   = document.getElementById('api-key-input').value.trim();
+  const style = document.getElementById('reply-style-select').value;
+  const res   = await fetch('/api/ai_settings', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({groq_api_key: key, default_reply_style: style, auto_reply_enabled: autoReplyOn})
+  });
+  const data  = await res.json();
+  if (data.ok) {
+    toast('✅ AI Settings saved!');
+    const stat = document.getElementById('api-key-status');
+    stat.textContent = key ? '✅ API Key Set' : '⚠️ No API Key';
+    stat.className   = 'key-status ' + (key ? 'ok' : 'missing');
+    currentStyle = style;
+    setStyle(currentStyle);
+  }
+}
+
+// ── AUTO-REPLY TOGGLE ─────────────────────────────────────────────────────────
+function toggleAutoReply() {
+  autoReplyOn = !autoReplyOn;
+  updateAutoReplyUI();
+  fetch('/api/ai_settings', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({auto_reply_enabled: autoReplyOn})
+  });
+  toast(autoReplyOn ? '🤖 Auto-Reply ON — AI will suggest replies' : '✋ Auto-Reply OFF');
+}
+
+function updateAutoReplyUI() {
+  const btn  = document.getElementById('auto-reply-btn');
+  const lbl  = document.getElementById('auto-reply-label');
+  const ml   = document.getElementById('auto-mode-label');
+  if (autoReplyOn) {
+    btn.classList.add('on');
+    lbl.textContent = 'Auto-Reply ON';
+    if (ml) ml.textContent = '🤖 Auto-mode: review before sending';
+  } else {
+    btn.classList.remove('on');
+    lbl.textContent = 'Auto-Reply OFF';
+    if (ml) ml.textContent = '';
+  }
+}
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+function navigate(folder) {
+  currentFolder = folder;
+  closeDetail();
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  const navEl = document.getElementById('nav-' + folder) || document.querySelector(`[onclick="navigate('${folder}')"]`);
+  if (navEl) navEl.classList.add('active');
+
+  const titles = {inbox:'📥 Inbox', spam:'🚫 Spam', blocked:'⛔ Blocked', trash:'🗑️ Trash', blocked_senders:'👥 Blocked Senders'};
+  document.getElementById('folder-title').textContent = titles[folder] || folder;
+
+  if (folder === 'blocked_senders') {
+    document.getElementById('list-view').style.display = 'none';
+    document.getElementById('blocked-senders-view').style.display = 'block';
+    loadBlockedSenders();
+    return;
+  }
+  document.getElementById('list-view').style.display = 'block';
+  document.getElementById('blocked-senders-view').style.display = 'none';
+  loadEmails();
+}
+
+// ── FETCH EMAILS ──────────────────────────────────────────────────────────────
+async function loadEmails(q = '') {
+  showLoading(true);
+  try {
+    const url  = `/api/emails?folder=${currentFolder}${q ? '&q=' + encodeURIComponent(q) : ''}`;
+    const res  = await fetch(url);
+    const data = await res.json();
+    renderEmails(data.emails);
+    updateBadges(data.counts, data.unread);
+    document.getElementById('email-count').textContent = data.emails.length > 0 ? `${data.emails.length} messages` : '';
+    renderListActions();
+  } catch(e) { console.error(e); }
+  showLoading(false);
+}
+
+// ── RENDER EMAILS ─────────────────────────────────────────────────────────────
+function renderEmails(emails) {
+  const container = document.getElementById('emails-container');
+  if (!emails.length) {
+    const icons = {inbox:'📭', spam:'✅', trash:'🗑️', blocked:'🛡️'};
+    const msgs  = {inbox:'Your inbox is empty', spam:'No spam detected', trash:'Trash is empty', blocked:'No blocked emails'};
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">${icons[currentFolder]||'📭'}</div><h3>${msgs[currentFolder]||'Nothing here'}</h3><p>All caught up!</p></div>`;
+    return;
+  }
+
+  container.innerHTML = emails.map(e => {
+    const isSpam      = e.ai_spam === 'Spam';
+    const isUrgent    = e.priority === 1 || e.priority === '1';
+    const sentiment   = e.sentiment || 'neutral';
+    const sentIcon    = sentiment === 'angry' ? '😠' : (sentiment === 'positive' ? '😊' : '');
+    const urgentBadge = isUrgent ? `<span class="priority-badge">🚨 URGENT</span>` : '';
+    const spamBadge   = isSpam   ? `<span class="ai-badge spam-badge">🚫 Spam</span>` : (e.folder==='inbox' ? `<span class="ai-badge safe-badge">✅ Safe</span>` : '');
+    const sentBadge   = sentIcon ? `<span class="sentiment-icon">${sentIcon}</span>` : '';
+
+    let hoverBtns = '';
+    if (currentFolder === 'inbox') {
+      hoverBtns = `
+        <button class="hover-btn" onclick="openReplyFromList(event,'${e.id}')" title="Reply" style="color:#1a73e8">↩️</button>
+        <button class="hover-btn" onclick="starEmail(event,'${e.id}')">${e.starred?'⭐':'☆'}</button>
+        <button class="hover-btn" onclick="moveSpam(event,'${e.id}')" style="color:#c5221f">🚫</button>
+        <button class="hover-btn" onclick="moveTrash(event,'${e.id}')" style="color:#5f6368">🗑️</button>
+        <button class="hover-btn" onclick="blockSender(event,'${escAttr(e.sender)}','${escAttr(e.sender_email)}','${e.id}')" style="color:#e65100">⛔</button>`;
+    } else if (currentFolder === 'spam') {
+      hoverBtns = `
+        <button class="hover-btn" onclick="restoreEmail(event,'${e.id}')" style="color:#1e8e3e">✅</button>
+        <button class="hover-btn" onclick="moveTrash(event,'${e.id}')" style="color:#5f6368">🗑️</button>`;
+    } else if (currentFolder === 'trash') {
+      hoverBtns = `
+        <button class="hover-btn" onclick="restoreEmail(event,'${e.id}')" style="color:#1a73e8">📥</button>
+        <button class="hover-btn" onclick="permanentDelete(event,'${e.id}')" style="color:#c5221f">❌</button>`;
+    } else if (currentFolder === 'blocked') {
+      hoverBtns = `
+        <button class="hover-btn" onclick="unblockAndRestore(event,'${escAttr(e.sender_email)}','${e.id}')" style="color:#1a73e8">🔓</button>
+        <button class="hover-btn" onclick="moveTrash(event,'${e.id}')" style="color:#5f6368">🗑️</button>`;
+    }
+
+    return `
+    <div class="email-item ${e.unread?'':'read'} ${isSpam?'spam-item':''} ${e.folder==='blocked'?'blocked-item':''} ${isUrgent&&!isSpam?'urgent-item':''}"
+         onclick="openEmail('${e.id}')" id="email-${e.id}">
+      <span class="email-star ${e.starred?'starred':''}" onclick="starEmail(event,'${e.id}')">${e.starred?'⭐':'☆'}</span>
+      <span class="email-sender">${escHtml(e.sender)}</span>
+      <span class="email-body-preview">
+        <span class="email-subject">${escHtml(e.subject)}</span>
+        <span> — ${escHtml(e.preview||'')}</span>
+      </span>
+      <div class="email-meta">
+        ${urgentBadge}${spamBadge}${sentBadge}
+        <span class="email-date">${e.date||''}</span>
+        <div class="email-hover-actions">${hoverBtns}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderListActions() {
+  const el = document.getElementById('list-actions');
+  if (currentFolder === 'trash')     el.innerHTML = `<button class="btn-small danger" onclick="emptyTrash()">Empty Trash</button>`;
+  else if (currentFolder === 'spam') el.innerHTML = `<button class="btn-small danger" onclick="emptySpam()">Clear Spam</button>`;
+  else el.innerHTML = '';
+}
+
+// ── OPEN EMAIL ─────────────────────────────────────────────────────────────────
+async function openEmail(id) {
+  currentEmailId = id;
+  document.getElementById('detail-panel').classList.add('open');
+  const el = document.getElementById('email-' + id);
+  if (el) el.classList.add('read');
+
+  // Clear previous
+  document.getElementById('ai-boxes-container').innerHTML = '';
+  document.getElementById('summary-container').innerHTML  = '';
+  document.getElementById('suggestions-container').style.display = 'none';
+  document.getElementById('detail-content').textContent  = '⏳ Loading…';
+
+  try {
+    const res = await fetch('/api/email/' + id);
+    const e   = await res.json();
+    currentEmailData = e;
+
+    document.getElementById('detail-subject').textContent  = e.subject || '';
+    document.getElementById('detail-avatar').textContent   = (e.sender||'?')[0].toUpperCase();
+    document.getElementById('detail-sender').textContent   = e.sender  || '';
+    document.getElementById('detail-sender-email').textContent = e.sender_email ? `<${e.sender_email}>` : '';
+    document.getElementById('detail-date').textContent     = e.date    || '';
+    document.getElementById('detail-content').textContent  = e.body    || '';
+
+    // AI Info Boxes
+    const container = document.getElementById('ai-boxes-container');
+    let html = '';
+
+    // 1. Spam box
+    if (e.ai_spam === 'Spam') {
+      html += `<div class="info-box spam"><div class="box-title">🚫 AI Spam Detection: SPAM</div>
+        <div>${escHtml(e.spam_reason||'Detected spam patterns')}</div>
+        <div class="box-score">Confidence: ${Math.round((e.spam_score||0)*100)}%</div></div>`;
+    } else {
+      html += `<div class="info-box safe"><div class="box-title">✅ AI Detection: Safe</div>
+        <div>${escHtml(e.spam_reason||'No threats detected')}</div></div>`;
+    }
+
+    // 2. Priority box
+    if (e.priority == 1) {
+      html += `<div class="info-box urgent"><div class="box-title">🚨 URGENT — Priority Email</div>
+        <div>This email contains urgency indicators. Please respond promptly.</div></div>`;
+    }
+
+    // 3. Sentiment box
+    const sent = e.sentiment || 'neutral';
+    if (sent === 'angry') {
+      html += `<div class="info-box angry"><div class="box-title">😠 Sentiment: Frustrated / Angry Tone</div>
+        <div>This email appears to express frustration. Consider a calm, empathetic reply.</div></div>`;
+    } else if (sent === 'positive') {
+      html += `<div class="info-box positive"><div class="box-title">😊 Sentiment: Positive / Happy Tone</div>
+        <div>This is a friendly, positive email. Feel free to match the warm energy!</div></div>`;
+    }
+
+    // 4. Attachment warning
+    if (e.has_attachments == 2) {
+      html += `<div class="info-box attachment-warn"><div class="box-title">📎 Missing Attachment?</div>
+        <div>The sender mentions an attachment but none was found. You may want to ask them to re-send.</div></div>`;
+    }
+
+    container.innerHTML = html;
+
+    // Auto-load suggestions if auto-reply is ON
+    if (autoReplyOn) {
+      loadSuggestions();
+    }
+
+    // Actions
+    let acts = '';
+    if (currentFolder === 'inbox') {
+      acts = `
+        <button class="action-btn reply-btn" onclick="openReplyModal()">↩️ Reply</button>
+        <button class="action-btn danger" onclick="moveSpamDetail()">🚫 Spam</button>
+        <button class="action-btn danger" onclick="moveTrashDetail()">🗑️ Delete</button>
+        <button class="action-btn danger" onclick="blockSenderDetail('${escAttr(e.sender)}','${escAttr(e.sender_email)}')">⛔ Block</button>`;
+    } else if (currentFolder === 'spam') {
+      acts = `
+        <button class="action-btn primary" onclick="restoreDetail()">✅ Not Spam</button>
+        <button class="action-btn danger" onclick="moveTrashDetail()">🗑️ Delete</button>`;
+    } else if (currentFolder === 'trash') {
+      acts = `
+        <button class="action-btn" onclick="restoreDetail()">📥 Restore</button>
+        <button class="action-btn danger" onclick="permanentDeleteDetail()">🗑️ Delete Forever</button>`;
+    } else if (currentFolder === 'blocked') {
+      acts = `
+        <button class="action-btn" onclick="unblockSenderDetail('${escAttr(e.sender_email)}')">🔓 Unblock</button>
+        <button class="action-btn danger" onclick="moveTrashDetail()">🗑️ Delete</button>`;
+    }
+    document.getElementById('detail-actions').innerHTML = acts;
+  } catch(err) { console.error(err); }
+}
+
+function closeDetail() {
+  document.getElementById('detail-panel').classList.remove('open');
+  currentEmailId = null;
+  currentEmailData = null;
+}
+
+// ── SUMMARY ───────────────────────────────────────────────────────────────────
+async function loadSummary() {
+  if (!currentEmailId) return;
+  const container = document.getElementById('summary-container');
+  container.innerHTML = `<div class="summary-box"><div class="sum-title">📄 AI Summary</div><div class="ai-loading"><div class="spinner"></div> Summarizing with Claude AI…</div></div>`;
+  
+  const res  = await fetch('/api/summarize', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email_id: currentEmailId})});
+  const data = await res.json();
+  
+  if (data.ok) {
+    container.innerHTML = `<div class="summary-box"><div class="sum-title">📄 AI Summary</div>${escHtml(data.summary)}</div>`;
+  } else {
+    container.innerHTML = `<div class="summary-box"><div class="sum-title">📄 AI Summary</div>❌ ${escHtml(data.error||'Failed to summarize')}</div>`;
+  }
+}
+
+// ── QUICK REPLY SUGGESTIONS ───────────────────────────────────────────────────
+async function loadSuggestions() {
+  if (!currentEmailId) return;
+  const container = document.getElementById('suggestions-container');
+  const chips     = document.getElementById('suggestions-chips');
+  container.style.display = 'block';
+  chips.innerHTML = '<div class="ai-loading"><div class="spinner"></div> Generating suggestions…</div>';
+
+  const res  = await fetch('/api/reply_suggestions', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email_id: currentEmailId})});
+  const data = await res.json();
+
+  if (data.ok && data.suggestions) {
+    chips.innerHTML = data.suggestions.map(s =>
+      `<button class="suggestion-chip" onclick="useSuggestion('${escAttr(s)}')" title="${escAttr(s)}">${escHtml(s)}</button>`
+    ).join('');
+  } else {
+    chips.innerHTML = `<span style="font-size:12px;color:#c5221f">❌ ${escHtml(data.error||'Failed')}</span>`;
+  }
+}
+
+function useSuggestion(text) {
+  openReplyModal();
+  setTimeout(() => {
+    document.getElementById('reply-textarea').value = text;
+  }, 100);
+}
+
+// ── REPLY MODAL ───────────────────────────────────────────────────────────────
+function openReplyModal() {
+  if (!currentEmailId) return;
+  const modal = document.getElementById('reply-modal');
+  const title = currentEmailData ? `Reply to ${currentEmailData.sender}` : 'Reply';
+  document.getElementById('reply-modal-title').textContent = title;
+  document.getElementById('reply-textarea').value = '';
+  document.getElementById('speech-text').value   = '';
+  document.getElementById('gen-loading').style.display = 'none';
+  document.getElementById('modal-suggestions-loading').style.display = 'none';
+  modal.classList.add('open');
+  updateAutoReplyUI();
+  setStyle(currentStyle);
+  loadModalSuggestions();
+}
+
+function openReplyFromList(ev, id) {
+  ev.stopPropagation();
+  if (id !== currentEmailId) {
+    openEmail(id).then(() => { setTimeout(openReplyModal, 400); });
+  } else {
+    openReplyModal();
+  }
+}
+
+function closeReplyModal() {
+  document.getElementById('reply-modal').classList.remove('open');
+  stopSpeech();
+}
+
+function setStyle(style) {
+  currentStyle = style;
+  document.querySelectorAll('.style-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.style === style);
+  });
+}
+
+async function loadModalSuggestions() {
+  if (!currentEmailId) return;
+  const chips   = document.getElementById('modal-suggestion-chips');
+  const loading = document.getElementById('modal-suggestions-loading');
+  chips.innerHTML = '';
+  loading.style.display = 'flex';
+
+  const res  = await fetch('/api/reply_suggestions', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email_id: currentEmailId})});
+  const data = await res.json();
+  loading.style.display = 'none';
+
+  if (data.ok && data.suggestions) {
+    chips.innerHTML = data.suggestions.map(s =>
+      `<button class="suggestion-chip" onclick="useModalSuggestion('${escAttr(s)}')" title="${escAttr(s)}">${escHtml(s)}</button>`
+    ).join('');
+  }
+}
+
+function useModalSuggestion(text) {
+  document.getElementById('reply-textarea').value = text;
+}
+
+async function generateReply() {
+  if (!currentEmailId) return;
+  const btn    = document.getElementById('gen-btn');
+  const loader = document.getElementById('gen-loading');
+  const extra  = document.getElementById('speech-text').value.trim();
+
+  btn.disabled = true;
+  loader.style.display = 'flex';
+  document.getElementById('reply-textarea').value = '';
+
+  const res  = await fetch('/api/generate_reply', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({email_id: currentEmailId, style: currentStyle, custom_text: extra})
+  });
+  const data = await res.json();
+  
+  loader.style.display = 'none';
+  btn.disabled = false;
+
+  if (data.ok) {
+    document.getElementById('reply-textarea').value = data.reply;
+    toast('✨ Reply generated!');
+  } else {
+    toast('❌ ' + (data.error || 'Failed to generate reply'));
+  }
+}
+
+async function sendReply() {
+  const text   = document.getElementById('reply-textarea').value.trim();
+  const sendBtn = document.getElementById('send-btn');
+  if (!text) { toast('⚠️ Reply is empty'); return; }
+
+  sendBtn.disabled = true;
+  sendBtn.textContent = '⏳ Sending…';
+
+  const res  = await fetch('/api/send_reply', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({email_id: currentEmailId, reply_text: text})
+  });
+  const data = await res.json();
+  
+  sendBtn.disabled = false;
+  sendBtn.textContent = '📤 Send Reply';
+
+  if (data.ok) {
+    toast(data.message || '✅ Reply sent!');
+    closeReplyModal();
+  } else {
+    toast('❌ ' + (data.error || 'Send failed'));
+  }
+}
+
+// ── SPEECH TO TEXT ────────────────────────────────────────────────────────────
+function initSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const r = new SR();
+  r.lang = 'en-US';
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+  r.onresult = e => {
+    const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
+    document.getElementById('speech-text').value = transcript;
+  };
+  r.onend = () => { isListening = false; updateSpeechBtn(); };
+  r.onerror = () => { isListening = false; updateSpeechBtn(); toast('🎤 Microphone not available'); };
+  return r;
+}
+
+function toggleSpeech() {
+  if (!speechRecog) speechRecog = initSpeech();
+  if (!speechRecog) { toast('🎤 Speech not supported in this browser (use Chrome)'); return; }
+  if (isListening) {
+    speechRecog.stop();
+    isListening = false;
+  } else {
+    speechRecog.start();
+    isListening = true;
+  }
+  updateSpeechBtn();
+}
+
+function stopSpeech() {
+  if (speechRecog && isListening) { speechRecog.stop(); isListening = false; updateSpeechBtn(); }
+}
+
+function updateSpeechBtn() {
+  const btn = document.getElementById('speech-btn');
+  if (isListening) {
+    btn.classList.add('listening');
+    btn.textContent = '🔴 Stop';
+  } else {
+    btn.classList.remove('listening');
+    btn.textContent = '🎤 Speak';
+  }
+}
+
+function clearSpeechText() { document.getElementById('speech-text').value = ''; }
+
+// ── ACTIONS ───────────────────────────────────────────────────────────────────
+async function api(url, body) {
+  const opts = {method:'POST'};
+  if (body) { opts.headers = {'Content-Type':'application/json'}; opts.body = JSON.stringify(body); }
+  return fetch(url, opts).then(r => r.json());
+}
+
+function starEmail(ev, id)                { ev.stopPropagation(); api(`/api/star/${id}`).then(() => loadEmails()); }
+function moveSpam(ev, id)                 { ev.stopPropagation(); api(`/api/spam/${id}`).then(() => { toast('Moved to Spam'); loadEmails(); }); }
+function moveTrash(ev, id)                { ev.stopPropagation(); api(`/api/delete/${id}`).then(() => { toast('Moved to Trash'); loadEmails(); }); }
+function restoreEmail(ev, id)             { ev.stopPropagation(); api(`/api/restore/${id}`).then(() => { toast('Moved to Inbox'); loadEmails(); }); }
+function permanentDelete(ev, id)          { ev.stopPropagation(); if (!confirm('Permanently delete?')) return; api(`/api/permanent_delete/${id}`).then(() => { toast('Deleted permanently'); loadEmails(); }); }
+function unblockAndRestore(ev, senderEmail, id) { ev.stopPropagation(); api('/api/unblock', {sender_email: senderEmail}).then(() => { toast('Sender unblocked'); loadEmails(); }); }
+function blockSender(ev, name, email, id) { ev.stopPropagation(); api('/api/block', {sender: name, sender_email: email}).then(() => { toast(`Blocked ${name}`); loadEmails(); }); }
+
+function moveSpamDetail()     { api(`/api/spam/${currentEmailId}`).then(() => { toast('Moved to Spam'); closeDetail(); loadEmails(); }); }
+function moveTrashDetail()    { api(`/api/delete/${currentEmailId}`).then(() => { toast('Moved to Trash'); closeDetail(); loadEmails(); }); }
+function restoreDetail()      { api(`/api/restore/${currentEmailId}`).then(() => { toast('Restored to Inbox'); closeDetail(); loadEmails(); }); }
+function permanentDeleteDetail() { if (!confirm('Delete permanently?')) return; api(`/api/permanent_delete/${currentEmailId}`).then(() => { toast('Deleted'); closeDetail(); loadEmails(); }); }
+function blockSenderDetail(name, email)  { api('/api/block', {sender: name, sender_email: email}).then(() => { toast(`Blocked ${name}`); closeDetail(); loadEmails(); }); }
+function unblockSenderDetail(email)      { api('/api/unblock', {sender_email: email}).then(() => { toast('Sender unblocked'); closeDetail(); loadEmails(); }); }
+
+function emptyTrash()  { if (!confirm('Empty trash?')) return; fetch('/api/emails?folder=trash').then(r=>r.json()).then(d=>Promise.all(d.emails.map(e=>api(`/api/permanent_delete/${e.id}`))).then(()=>{toast('Trash emptied');loadEmails();})); }
+function emptySpam()   { if (!confirm('Clear all spam?')) return; fetch('/api/emails?folder=spam').then(r=>r.json()).then(d=>Promise.all(d.emails.map(e=>api(`/api/permanent_delete/${e.id}`))).then(()=>{toast('Spam cleared');loadEmails();})); }
+
+// ── BLOCKED SENDERS ───────────────────────────────────────────────────────────
+async function loadBlockedSenders() {
+  const res  = await fetch('/api/blocked_senders');
+  const data = await res.json();
+  const container = document.getElementById('blocked-senders-container');
+  if (!data.senders.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">🛡️</div><h3>No blocked senders</h3><p>Block senders from any email to keep your inbox clean.</p></div>`;
+    return;
+  }
+  container.innerHTML = data.senders.map(s => `
+    <div class="blocked-sender-card">
+      <div class="blocked-avatar">${(s.name||s.email||'?')[0].toUpperCase()}</div>
+      <div class="blocked-info">
+        <div class="blocked-name">${escHtml(s.name||s.email)}</div>
+        <div class="blocked-email">${escHtml(s.email)}</div>
+        <div class="blocked-date">Blocked ${s.blocked_at ? new Date(s.blocked_at).toLocaleDateString() : ''}</div>
+      </div>
+      <button class="btn-small" onclick="unblockSender('${escAttr(s.email)}')">Unblock</button>
+    </div>`).join('');
+}
+
+async function unblockSender(email) {
+  await api('/api/unblock', {sender_email: email});
+  toast('Sender unblocked');
+  loadBlockedSenders();
+}
+
+// ── SYNC ──────────────────────────────────────────────────────────────────────
+async function manualSync() {
+  const btn = document.getElementById('sync-btn');
+  btn.classList.add('syncing');
+  document.getElementById('sync-icon').textContent = '⏳';
+  document.getElementById('sync-status-text').textContent = 'Syncing...';
+  try {
+    const res  = await fetch('/api/sync', {method:'POST'});
+    const data = await res.json();
+    if (data.ok) { toast('Sync complete: ' + data.result); document.getElementById('sync-status-text').textContent = 'Synced just now'; loadEmails(); }
+  } catch(e) {}
+  btn.classList.remove('syncing');
+  document.getElementById('sync-icon').textContent = '🔄';
+}
+
+function startAutoSync() {
+  if (syncInterval) clearInterval(syncInterval);
+  syncInterval = setInterval(async () => {
+    const res  = await fetch('/api/sync_status');
+    const data = await res.json();
+    if (data.last_sync) document.getElementById('sync-status-text').textContent = `Last sync: ${data.last_sync}`;
+    if (!data.running) loadEmails();
+  }, 30000);
+}
+
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { loadEmails(document.getElementById('search-input').value.trim()); }, 300);
+}
+
+function updateBadges(counts, unread) {
+  const badges = {inbox:'badge-inbox', spam:'badge-spam', blocked:'badge-blocked'};
+  for (const [folder, badgeId] of Object.entries(badges)) {
+    const el  = document.getElementById(badgeId);
+    const val = folder === 'inbox' ? unread : (counts[folder]||0);
+    if (val > 0) { el.style.display = ''; el.textContent = val > 99 ? '99+' : val; }
+    else el.style.display = 'none';
+  }
+}
+
+async function logout() {
+  await api('/api/logout');
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('topbar').style.display = 'none';
+  document.getElementById('app').style.display = 'none';
+  if (syncInterval) clearInterval(syncInterval);
+}
+
+// ── TOAST & LOADING ────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.innerHTML = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+function showLoading(show) {
+  document.getElementById('loading-bar').style.display = show ? 'block' : 'none';
+}
+
+// ── HELPERS ────────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  if (!s) return '';
+  return String(s).replace(/'/g,"\\'").replace(/"/g,'&quot;');
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDetail(); closeReplyModal(); } });
+</script>
+</body>
+</html>

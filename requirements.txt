@@ -1,0 +1,7 @@
+flask>=2.3.0
+flask-cors>=4.0.0
+transformers>=4.30.0
+torch>=2.0.0
+requests>=2.28.0
+# NOTE: Ollama has been REMOVED — no longer needed.
+# AI reply features use Anthropic Claude API (set ANTHROPIC_API_KEY env var).
